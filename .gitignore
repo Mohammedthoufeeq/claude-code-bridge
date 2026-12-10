@@ -1,0 +1,22 @@
+# Compiled bridge binary and build artifacts
+bridge
+bridge.exe
+bridge.new.exe
+/bin/
+*.test
+
+# Bridge runtime output
+/debug/
+**/debug/
+codemode-work/
+**/codemode-work/
+
+# Local scratch / stop markers
+.stopped_*
+.find_llm.sh
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
