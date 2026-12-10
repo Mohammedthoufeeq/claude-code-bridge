@@ -45,7 +45,7 @@ a script and the resulting calls are replayed to your client as OpenAI `tool_cal
 
 ```bash
 # 1. Clone and build
-git clone https://github.com/OWNER/claude-code-bridge.git
+git clone https://github.com/Mohammedthoufeeq/claude-code-bridge.git
 cd claude-code-bridge
 go build -o bridge ./cmd/bridge        # produces ./bridge (bridge.exe on Windows)
 
@@ -85,6 +85,65 @@ Configure your OpenAI-compatible client with:
 **Client running in Docker?** Containers can't reach the host on `localhost`. Use
 `http://host.docker.internal:9898/v1` as the base URL (on Linux, run the container
 with `--add-host=host.docker.internal:host-gateway`).
+
+## Using it with ARTEX
+
+[ARTEX](https://github.com/BaaRai/ARTEX) is a self-hosted, LLM-driven penetration
+testing platform that talks to any OpenAI-compatible endpoint. Point it at this
+bridge and **Claude Code becomes ARTEX's reasoning engine** — planning intents,
+dispatching workers and recording findings — while ARTEX stays the orchestrator
+and enforcement point (scope gate, approvals, recording proxy). Pair it with
+`-code-mode` so a whole round of ARTEX tool calls is produced by one script.
+
+**Step 1 — start the bridge** on the host, next to a signed-in Claude Code CLI:
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File .\scripts\start-bridge.ps1 -Build -CodeModel opus -Effort high
+```
+```bash
+# macOS / Linux
+./scripts/start-bridge.sh --build --code-model opus --effort high
+```
+
+**Step 2 — add an LLM profile in ARTEX.** In the console, go to **System → LLM**
+and click **Create**, then fill the new model profile:
+
+| Field     | Value                                        |
+|-----------|----------------------------------------------|
+| Name      | `Claude Code (bridge)` (anything)            |
+| Format    | **OpenAI (Chat Completions)**                |
+| Model     | `claude-code`                                |
+| Base URL  | `http://host.docker.internal:9898/v1`        |
+| API Key   | any non-empty string (the bridge ignores it) |
+
+ARTEX runs in Docker, so it reaches the bridge on the host via
+`host.docker.internal` (on Linux, start the container with
+`--add-host=host.docker.internal:host-gateway`).
+
+> **About the API Key field — no real key is needed.** The bridge does **not**
+> validate the `Authorization` header; it authenticates to Anthropic through the
+> account your local `claude` CLI is already logged into. ARTEX's form just
+> requires the field to be non-empty, so type any placeholder — for example
+> `local`, `none`, or `sk-not-used`. Never paste a real OpenAI or Anthropic API
+> key here; it would be stored and sent, and the bridge ignores it anyway.
+
+![Add the bridge as an OpenAI LLM profile in ARTEX](docs/artex-add-llm-profile.png)
+
+**Step 3 — turn Streaming output off.** The bridge is non-streaming (it returns
+the full response in one shot and rejects `stream: true`), so flip this toggle off
+in the same form:
+
+![Set Streaming output to off](docs/artex-streaming-off.png)
+
+**Step 4 — activate it.** Save the profile, then **Set as active** on its card to
+make it the default (or give it a high **Pool priority** to use it as a failover
+target). Create a task with a tight scope and ARTEX will plan and act through
+Claude Code.
+
+> **Tip:** pause ARTEX tasks before restarting the bridge. ARTEX trips a circuit
+> breaker when its LLM endpoint disappears — that's correct behavior, just worth
+> knowing when you restart the host process.
 
 ## Start script
 
