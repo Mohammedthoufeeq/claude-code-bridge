@@ -55,7 +55,7 @@ type codeSession struct {
 
 // ServerConfig configures the bridge HTTP server.
 type ServerConfig struct {
-	Addr   string  // listen address, e.g. ":9898"
+	Addr   string  // listen address, e.g. "0.0.0.0:9898"
 	Client *Client // single-instance mode (mutually exclusive with Pool)
 	Pool   *Pool   // multi-instance mode
 	// CodeMode routes tool-bearing requests through the code-execution path:
@@ -86,7 +86,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		return nil, fmt.Errorf("claudecode: server requires a Client or Pool")
 	}
 	if cfg.Addr == "" {
-		cfg.Addr = ":9898"
+		cfg.Addr = "0.0.0.0:9898"
 	}
 	s := &Server{
 		client:       cfg.Client,

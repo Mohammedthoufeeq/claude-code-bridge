@@ -17,7 +17,7 @@ import (
 func main() {
 	defaults := claudecode.DefaultConfig()
 
-	addr := flag.String("addr", ":9898", "HTTP listen address")
+	addr := flag.String("addr", "0.0.0.0:9898", "HTTP listen address (0.0.0.0 = all network interfaces)")
 	binary := flag.String("binary", defaults.Binary, "Claude CLI executable")
 	model := flag.String("model", "", "Default Claude model")
 	effort := flag.String("effort", "high", "Reasoning effort")

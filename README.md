@@ -62,7 +62,7 @@ curl http://localhost:9898/v1/chat/completions \
 Prefer a one-command launcher? Use the scripts in [`scripts/`](scripts/):
 
 ```powershell
-# Windows (PowerShell): build + start on :9898, model opus, effort high
+# Windows (PowerShell): build + start on 0.0.0.0:9898, model opus, effort high
 powershell -ExecutionPolicy Bypass -File .\scripts\start-bridge.ps1 -Build
 ```
 
@@ -81,6 +81,12 @@ Configure your OpenAI-compatible client with:
 | Model     | `claude-code` (or `opus`/`sonnet`/`haiku`) |
 | API key   | any non-empty string (not checked)  |
 | Streaming | **off** (see Limitations)           |
+
+**Network access.** The bridge listens on `0.0.0.0`, so other machines can reach it at
+`http://<this-machine-ip>:9898/v1`. It does not check the API key: anyone who can
+reach the port can use your Claude login and, in code mode, run Python on this
+machine. Restrict the port with a firewall, or pass `-addr 127.0.0.1:9898` for
+local-only access.
 
 **Client running in Docker?** Containers can't reach the host on `localhost`. Use
 `http://host.docker.internal:9898/v1` as the base URL (on Linux, run the container
@@ -165,7 +171,7 @@ Run `./bridge -h`, or:
 
 | Flag                    | Default   | Description                                                                 |
 |-------------------------|-----------|-----------------------------------------------------------------------------|
-| `-addr`                 | `:9898`   | Listen address                                                              |
+| `-addr`                 | `0.0.0.0:9898` | Listen address (all interfaces)                                                     |
 | `-code-mode`            | `false`   | Route tool-bearing requests through the code-execution path                 |
 | `-code-model`           | `opus`    | Model for code-mode rounds when the client sends none (empty = CLI default) |
 | `-effort`               | `high`    | CLI reasoning effort: `low`/`medium`/`high`/`xhigh`/`max`                    |
