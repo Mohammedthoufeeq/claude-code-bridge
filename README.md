@@ -178,7 +178,7 @@ Run `./bridge -h`, or:
 | `-binary`               | `claude`  | Path to the `claude` CLI binary                                            |
 | `-work-dir`             | *(empty)* | Working directory for the CLI process                                      |
 | `-autocompact`          | `auto`    | CLI context compaction (`auto`, a token count, or empty)                    |
-| `-skip-permissions`     | `false`   | Pass `--dangerously-skip-permissions` (auto-enabled in code mode)           |
+| `-skip-permissions`     | `false`   | Pass `--dangerously-skip-permissions` (not needed for code mode)           |
 | `-disallowed-tools`     | *(net tools)* | Comma-separated CLI tools/patterns to deny                             |
 | `-append-system-prompt` | *(built-in)* | Trusted system prompt appended to the CLI default (empty = none)        |
 | `-pool`                 | *(empty)* | Comma-separated `CLAUDE_CONFIG_DIR` paths for round-robin + failover        |
@@ -190,9 +190,10 @@ With `-code-mode`, a request that carries `tools` is handled by letting the CLI
 **write and run a script** against auto-generated Python stubs of those tools. The
 calls the script makes are captured and returned to your client as OpenAI
 `tool_calls`, so your orchestrator executes them exactly as it would for a native
-model. Requests without tools are answered normally. Code mode auto-enables
-`--dangerously-skip-permissions` because it must write and run a script each round —
-run it in a controlled environment.
+model. Requests without tools are answered normally. Code mode pre-approves
+only writing `round.py` in its work dir and running `python round.py`; other
+permission checks stay on. That script is still arbitrary Python on your machine, so
+run the bridge in a controlled environment. Python must be on your `PATH`.
 
 ## Multiple accounts (pool)
 
