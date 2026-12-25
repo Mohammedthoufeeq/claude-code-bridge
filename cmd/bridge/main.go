@@ -4,15 +4,49 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/Mohammedthoufeeq/claude-code-bridge/claudecode"
 )
+
+// newBackend returns a single client, or a pool with one client per
+// CLAUDE_CONFIG_DIR when poolDirs (comma-separated) is not empty.
+func newBackend(cfg claudecode.Config, poolDirs string) (*claudecode.Client, *claudecode.Pool, error) {
+	var instances []*claudecode.Instance
+	for _, dir := range strings.Split(poolDirs, ",") {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			continue
+		}
+		dir, err := filepath.Abs(dir)
+		if err != nil {
+			return nil, nil, err
+		}
+		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+			return nil, nil, fmt.Errorf("pool: %q is not an existing directory", dir)
+		}
+		c := cfg
+		c.Env = append(append([]string(nil), cfg.Env...), "CLAUDE_CONFIG_DIR="+dir)
+		client, err := claudecode.New(c)
+		if err != nil {
+			return nil, nil, err
+		}
+		instances = append(instances, &claudecode.Instance{Name: dir, Client: client})
+	}
+	if len(instances) == 0 {
+		client, err := claudecode.New(cfg)
+		return client, nil, err
+	}
+	pool, err := claudecode.NewPool(instances...)
+	return nil, pool, err
+}
 
 func main() {
 	defaults := claudecode.DefaultConfig()
@@ -33,6 +67,8 @@ func main() {
 	disallowedTools := flag.String("disallowed-tools", "WebFetch,WebSearch,Bash(curl:*),Bash(wget:*),Bash(nmap:*)", "Comma-separated CLI tools to deny")
 	debugDir := flag.String("debug-dir", "", "Directory for request and code-mode debug files")
 	sessionReuse := flag.Bool("session-reuse", true, "Reuse CLI sessions")
+	appendPrompt := flag.String("append-system-prompt", "", "Text appended to the CLI's default system prompt")
+	poolDirs := flag.String("pool", "", "Comma-separated CLAUDE_CONFIG_DIR paths for round-robin and failover")
 
 	flag.Parse()
 
@@ -46,6 +82,7 @@ func main() {
 	cfg.WorkDir = *workDir
 	cfg.Autocompact = *autocompact
 	cfg.SkipPermissions = *skipPermissions
+	cfg.AppendSystemPrompt = *appendPrompt
 
 	if strings.TrimSpace(*disallowedTools) != "" {
 		for _, tool := range strings.Split(*disallowedTools, ",") {
@@ -56,7 +93,7 @@ func main() {
 		}
 	}
 
-	client, err := claudecode.New(cfg)
+	client, pool, err := newBackend(cfg, *poolDirs)
 	if err != nil {
 		log.Fatalf("Create Claude client: %v", err)
 	}
@@ -64,6 +101,7 @@ func main() {
 	server, err := claudecode.NewServer(claudecode.ServerConfig{
 		Addr:         *addr,
 		Client:       client,
+		Pool:         pool,
 		CodeMode:     *codeMode,
 		CodeModel:    *codeModel,
 		CodeMaxTurns: *codeMaxTurns,

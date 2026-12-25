@@ -40,12 +40,13 @@ a script and the resulting calls are replayed to your client as OpenAI `tool_cal
    ```
    If `claude` is not on your `PATH`, pass its full path with `-binary`.
 2. **Go 1.26+** to build from source (only needed to produce the binary).
+3. **Python 3** on your `PATH` (only needed for code mode).
 
 ## Quick start
 
 ```bash
 # 1. Clone and build
-git clone https://github.com/Mohammedthoufeeq/claude-code-bridge.git
+git clone https://github.com/vignesh-user/claude-code-bridge.git
 cd claude-code-bridge
 go build -o bridge ./cmd/bridge        # produces ./bridge (bridge.exe on Windows)
 
@@ -186,7 +187,7 @@ Run `./bridge -h`, or:
 | `-autocompact`          | `auto`    | CLI context compaction (`auto`, a token count, or empty)                    |
 | `-skip-permissions`     | `false`   | Pass `--dangerously-skip-permissions` (not needed for code mode)           |
 | `-disallowed-tools`     | *(net tools)* | Comma-separated CLI tools/patterns to deny                             |
-| `-append-system-prompt` | *(built-in)* | Trusted system prompt appended to the CLI default (empty = none)        |
+| `-append-system-prompt` | *(empty)* | Trusted system prompt appended to the CLI default (empty = none)           |
 | `-pool`                 | *(empty)* | Comma-separated `CLAUDE_CONFIG_DIR` paths for round-robin + failover        |
 | `-debug-dir`            | *(empty)* | Dump raw request bodies and keep code-mode work dirs here                   |
 
@@ -207,8 +208,9 @@ run the bridge in a controlled environment. Python must be on your `PATH`.
 ./bridge -code-mode -pool "/path/to/account-a,/path/to/account-b"
 ```
 
-Each path is a separate `CLAUDE_CONFIG_DIR`. Requests are spread round-robin and
-fail over to the next account on error or quota exhaustion.
+Each path is a separate `CLAUDE_CONFIG_DIR`. Requests are spread round-robin.
+Requests without tools also fail over to the next account on error or quota
+exhaustion; a code-mode round returns the error to the client instead.
 
 ## Limitations
 
