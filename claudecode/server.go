@@ -389,6 +389,12 @@ func (s *Server) handleCodeMode(w http.ResponseWriter, r *http.Request, req *ope
 		return
 	}
 
+	// Drop last round's script so a reused dir cannot rerun stale calls.
+	if err := os.Remove(filepath.Join(dir, codeScriptFile)); err != nil && !os.IsNotExist(err) {
+		writeError(w, 500, "remove old script: "+err.Error())
+		return
+	}
+
 	// Build the prompt + resume target.
 	var prompt, sessionID string
 	if reusing {
