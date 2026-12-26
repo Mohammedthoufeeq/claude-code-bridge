@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -383,9 +382,3 @@ func truncate(s string, max int) string {
 	}
 	return s[:max] + "...(truncated)"
 }
-
-// readerCloser wraps an io.Reader into an io.ReadCloser. Used when the CLI
-// command needs a closable stdin.
-type readerCloser struct{ io.Reader }
-
-func (readerCloser) Close() error { return nil }

@@ -122,6 +122,10 @@ func (p *Pool) do(ctx context.Context, fn func(*Client) (*Result, error)) (*Resu
 		log.Printf("[claudecode-pool] instance %q failed: %v — trying next", inst.Name, lastErr)
 	}
 
+	if lastErr == nil {
+		// Every instance was in cooldown, so none was actually tried.
+		lastErr = fmt.Errorf("all %d instance(s) temporarily skipped (cooldown)", len(p.instances))
+	}
 	return nil, "", fmt.Errorf("claudecode: all pool instances failed, last: %w", lastErr)
 }
 
