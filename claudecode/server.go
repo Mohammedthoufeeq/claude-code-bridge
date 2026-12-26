@@ -55,7 +55,7 @@ type codeSession struct {
 
 // ServerConfig configures the bridge HTTP server.
 type ServerConfig struct {
-	Addr   string  // listen address, e.g. ":9898"
+	Addr   string  // listen address, e.g. "0.0.0.0:9898"
 	Client *Client // single-instance mode (mutually exclusive with Pool)
 	Pool   *Pool   // multi-instance mode
 	// CodeMode routes tool-bearing requests through the code-execution path:
@@ -86,7 +86,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		return nil, fmt.Errorf("claudecode: server requires a Client or Pool")
 	}
 	if cfg.Addr == "" {
-		cfg.Addr = ":9898"
+		cfg.Addr = "0.0.0.0:9898"
 	}
 	s := &Server{
 		client:       cfg.Client,
@@ -386,6 +386,12 @@ func (s *Server) handleCodeMode(w http.ResponseWriter, r *http.Request, req *ope
 	sink := filepath.Join(dir, toolCallSinkFile)
 	if err := os.WriteFile(sink, nil, 0o644); err != nil {
 		writeError(w, 500, "reset sink: "+err.Error())
+		return
+	}
+
+	// Drop last round's script so a reused dir cannot rerun stale calls.
+	if err := os.Remove(filepath.Join(dir, codeScriptFile)); err != nil && !os.IsNotExist(err) {
+		writeError(w, 500, "remove old script: "+err.Error())
 		return
 	}
 

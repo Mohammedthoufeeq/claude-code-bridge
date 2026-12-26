@@ -120,7 +120,7 @@ func (c *Client) SubmitInDir(ctx context.Context, prompt, dir, sessionID, modelO
 	}
 	defer c.releaseSem()
 
-	args := c.buildArgs(prompt, sessionID, false)
+	args := c.codeModeArgs(prompt, sessionID)
 	if modelOverride != "" {
 		args = replaceOrAppendModel(args, modelOverride)
 	}
@@ -251,6 +251,14 @@ func (c *Client) buildArgs(prompt, sessionID string, stream bool) []string {
 	// "The filename or extension is too long".
 	_ = prompt
 	return args
+}
+
+// codeModeArgs is buildArgs plus the narrow pre-approvals code mode needs to
+// write and run its script. Other requests do not get them.
+func (c *Client) codeModeArgs(prompt, sessionID string) []string {
+	cfg := c.cfg
+	cfg.AllowedTools = append(append([]string(nil), cfg.AllowedTools...), codeModeAllowedTools...)
+	return (&Client{cfg: cfg}).buildArgs(prompt, sessionID, false)
 }
 
 // command builds an exec.Cmd for the CLI.

@@ -56,8 +56,8 @@ if ($running) {
 }
 
 # 4. Start fresh.
-Info "Starting bridge on :$BridgePort (code mode, model=$CodeModel, effort=$Effort)..."
-$bridgeArgs = @('-code-mode', '-addr', ":$BridgePort", '-code-model', $CodeModel,
+Info "Starting bridge on 0.0.0.0:$BridgePort (code mode, model=$CodeModel, effort=$Effort)..."
+$bridgeArgs = @('-code-mode', '-addr', "0.0.0.0:$BridgePort", '-code-model', $CodeModel,
                 '-effort', $Effort, '-max-turns', "$MaxTurns")
 $proc = Start-Process -FilePath $BridgeExe -ArgumentList $bridgeArgs -WindowStyle Hidden -PassThru
 
@@ -72,7 +72,7 @@ while ($sw.Elapsed.TotalSeconds -lt 30) {
 }
 
 Write-Host ""
-if ($ok) { Ok "Bridge healthy on http://localhost:$BridgePort  (PID $($proc.Id))" }
+if ($ok) { Ok "Bridge healthy, listening on 0.0.0.0:$BridgePort  (PID $($proc.Id))" }
 else     { Write-Host "[warn ] Health check timed out (PID $($proc.Id)); it may still be starting." -ForegroundColor Yellow }
-Write-Host "  Base URL for clients : http://localhost:$BridgePort/v1   (model: claude-code)"
+Write-Host "  Base URL for clients : http://<this-machine-ip>:$BridgePort/v1   (model: claude-code)"
 Write-Host "  Stop it              : Stop-Process -Id $($proc.Id)"

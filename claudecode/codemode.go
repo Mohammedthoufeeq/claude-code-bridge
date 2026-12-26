@@ -66,6 +66,21 @@ type openaiFunctionCall struct {
 // toolCallSinkFile is the JSONL file the generated stubs append to.
 const toolCallSinkFile = "calls.jsonl"
 
+// codeScriptFile is the one script the CLI may write and run each round. The
+// name is fixed so the permission rules below can match it exactly.
+const codeScriptFile = "round.py"
+
+// codeModeAllowedTools pre-approves only what a code-mode round needs. In -p
+// mode nobody can answer a permission prompt, so without these rules the script
+// is never written or run and the round returns plain text with no tool_calls.
+// The CLI's shell tool is PowerShell or Bash depending on the host.
+var codeModeAllowedTools = []string{
+	"Edit(./" + codeScriptFile + ")", // Edit rules also cover the Write tool
+	"Bash(python " + codeScriptFile + ")",
+	"Bash(python3 " + codeScriptFile + ")",
+	"PowerShell(python " + codeScriptFile + ")",
+}
+
 // stubRuntime is the fixed part of artex_tools.py: the sink writer and a small
 // JSON-Schema checker. Every call is validated against the tool's schema BEFORE
 // it is recorded, so a missing/unknown/mistyped argument raises at script run
@@ -223,9 +238,13 @@ func isPyIdent(name string) bool {
 // the first-round and resume prompts so both carry the same contract.
 const codeModeRules = `How a round works:
 - You act ONLY through the ARTEX tools listed below. Each is a Python function
-  in artex_tools.py (current directory). Write a script that imports them and
-  makes the calls you need, then run it (python script.py). Use keyword
-  arguments exactly as in the signatures below.
+  in artex_tools.py (current directory). Use the Write tool to create
+  round.py in the current directory, importing them and making the calls you
+  need. Then run exactly this command, with nothing before or after it:
+  python round.py
+  (python3 round.py if python is missing). Only that file name and command are
+  pre-approved: other files, python -c, heredocs, cd or chained commands are
+  denied. Use keyword arguments exactly as in the signatures below.
 - Every call is checked against the tool's schema when the script runs. A
   wrong, missing or unknown argument raises ArtexArgError naming the allowed
   fields; nothing is recorded for that call. Fix the script and rerun it
@@ -290,17 +309,46 @@ func toolSignatures(tools []openaiTool) string {
 			b.WriteString(" — " + d)
 		}
 		b.WriteString("\n")
+		b.WriteString(untypedFieldNotes(sch))
+	}
+	return b.String()
+}
+
+// untypedFieldNotes lists the descriptions of arguments that are objects (or
+// arrays of objects) with no declared properties. The signature can only show
+// those as "object", and the stubs cannot validate them, so the description is
+// the only place the expected field names appear.
+func untypedFieldNotes(s schemaNode) string {
+	names := make([]string, 0, len(s.Properties))
+	for k := range s.Properties {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	for _, k := range names {
+		p := s.Properties[k]
+		if p == nil || p.Description == "" {
+			continue
+		}
+		obj := p
+		if p.typeName() == "array" {
+			obj = p.Items
+		}
+		if obj != nil && obj.typeName() == "object" && len(obj.Properties) == 0 {
+			b.WriteString("    " + k + ": " + strings.Join(strings.Fields(p.Description), " ") + "\n")
+		}
 	}
 	return b.String()
 }
 
 // schemaNode is the subset of JSON Schema used to render signatures.
 type schemaNode struct {
-	Type       json.RawMessage        `json:"type"`
-	Properties map[string]*schemaNode `json:"properties"`
-	Required   []string               `json:"required"`
-	Items      *schemaNode            `json:"items"`
-	Enum       []json.RawMessage      `json:"enum"`
+	Type        json.RawMessage        `json:"type"`
+	Description string                 `json:"description"`
+	Properties  map[string]*schemaNode `json:"properties"`
+	Required    []string               `json:"required"`
+	Items       *schemaNode            `json:"items"`
+	Enum        []json.RawMessage      `json:"enum"`
 }
 
 func (s *schemaNode) typeName() string {
@@ -425,7 +473,7 @@ func codeModeResumePrompt(all []openaiMessage, from int, tools []openaiTool) str
 	b.WriteString("New information since your last turn:\n\n")
 	b.WriteString(flattenMessagesCtx(all[from:], all))
 	b.WriteString("\n---\n\n")
-	b.WriteString("Act as before: read the results above, then write and run a Python script\n")
+	b.WriteString("Act as before: read the results above, then write and run a new round.py\n")
 	b.WriteString("that imports from artex_tools (already in this directory) and records this\n")
 	b.WriteString("round's next tool calls.\n\n")
 	b.WriteString(codeModeRules)

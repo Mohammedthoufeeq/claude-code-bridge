@@ -38,8 +38,8 @@ fi
 pkill -f "$BRIDGE -code-mode" 2>/dev/null || true
 sleep 0.5
 
-echo "[start] Starting bridge on :$PORT (code mode, model=$CODE_MODEL, effort=$EFFORT)..."
-"$BRIDGE" -code-mode -addr ":$PORT" -code-model "$CODE_MODEL" -effort "$EFFORT" -max-turns "$MAX_TURNS" &
+echo "[start] Starting bridge on 0.0.0.0:$PORT (code mode, model=$CODE_MODEL, effort=$EFFORT)..."
+"$BRIDGE" -code-mode -addr "0.0.0.0:$PORT" -code-model "$CODE_MODEL" -effort "$EFFORT" -max-turns "$MAX_TURNS" &
 PID=$!
 
 # Health check.
@@ -50,7 +50,7 @@ for _ in $(seq 1 40); do
 done
 
 echo
-if [ "$ok" -eq 1 ]; then echo "[ ok  ] Bridge healthy on http://localhost:$PORT  (PID $PID)"
+if [ "$ok" -eq 1 ]; then echo "[ ok  ] Bridge healthy, listening on 0.0.0.0:$PORT  (PID $PID)"
 else echo "[warn ] Health check timed out (PID $PID); it may still be starting."; fi
-echo "  Base URL for clients : http://localhost:$PORT/v1   (model: claude-code)"
+echo "  Base URL for clients : http://<this-machine-ip>:$PORT/v1   (model: claude-code)"
 echo "  Stop it              : kill $PID"

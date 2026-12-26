@@ -40,12 +40,13 @@ a script and the resulting calls are replayed to your client as OpenAI `tool_cal
    ```
    If `claude` is not on your `PATH`, pass its full path with `-binary`.
 2. **Go 1.26+** to build from source (only needed to produce the binary).
+3. **Python 3** on your `PATH` (only needed for code mode).
 
 ## Quick start
 
 ```bash
 # 1. Clone and build
-git clone https://github.com/Mohammedthoufeeq/claude-code-bridge.git
+git clone https://github.com/vignesh-user/claude-code-bridge.git
 cd claude-code-bridge
 go build -o bridge ./cmd/bridge        # produces ./bridge (bridge.exe on Windows)
 
@@ -62,7 +63,7 @@ curl http://localhost:9898/v1/chat/completions \
 Prefer a one-command launcher? Use the scripts in [`scripts/`](scripts/):
 
 ```powershell
-# Windows (PowerShell): build + start on :9898, model opus, effort high
+# Windows (PowerShell): build + start on 0.0.0.0:9898, model opus, effort high
 powershell -ExecutionPolicy Bypass -File .\scripts\start-bridge.ps1 -Build
 ```
 
@@ -81,6 +82,12 @@ Configure your OpenAI-compatible client with:
 | Model     | `claude-code` (or `opus`/`sonnet`/`haiku`) |
 | API key   | any non-empty string (not checked)  |
 | Streaming | **off** (see Limitations)           |
+
+**Network access.** The bridge listens on `0.0.0.0`, so other machines can reach it at
+`http://<this-machine-ip>:9898/v1`. It does not check the API key: anyone who can
+reach the port can use your Claude login and, in code mode, run Python on this
+machine. Restrict the port with a firewall, or pass `-addr 127.0.0.1:9898` for
+local-only access.
 
 **Client running in Docker?** Containers can't reach the host on `localhost`. Use
 `http://host.docker.internal:9898/v1` as the base URL (on Linux, run the container
@@ -165,7 +172,7 @@ Run `./bridge -h`, or:
 
 | Flag                    | Default   | Description                                                                 |
 |-------------------------|-----------|-----------------------------------------------------------------------------|
-| `-addr`                 | `:9898`   | Listen address                                                              |
+| `-addr`                 | `0.0.0.0:9898` | Listen address (all interfaces)                                                     |
 | `-code-mode`            | `false`   | Route tool-bearing requests through the code-execution path                 |
 | `-code-model`           | `opus`    | Model for code-mode rounds when the client sends none (empty = CLI default) |
 | `-effort`               | `high`    | CLI reasoning effort: `low`/`medium`/`high`/`xhigh`/`max`                    |
@@ -178,9 +185,9 @@ Run `./bridge -h`, or:
 | `-binary`               | `claude`  | Path to the `claude` CLI binary                                            |
 | `-work-dir`             | *(empty)* | Working directory for the CLI process                                      |
 | `-autocompact`          | `auto`    | CLI context compaction (`auto`, a token count, or empty)                    |
-| `-skip-permissions`     | `false`   | Pass `--dangerously-skip-permissions` (auto-enabled in code mode)           |
+| `-skip-permissions`     | `false`   | Pass `--dangerously-skip-permissions` (not needed for code mode)           |
 | `-disallowed-tools`     | *(net tools)* | Comma-separated CLI tools/patterns to deny                             |
-| `-append-system-prompt` | *(built-in)* | Trusted system prompt appended to the CLI default (empty = none)        |
+| `-append-system-prompt` | *(empty)* | Trusted system prompt appended to the CLI default (empty = none)           |
 | `-pool`                 | *(empty)* | Comma-separated `CLAUDE_CONFIG_DIR` paths for round-robin + failover        |
 | `-debug-dir`            | *(empty)* | Dump raw request bodies and keep code-mode work dirs here                   |
 
@@ -190,9 +197,10 @@ With `-code-mode`, a request that carries `tools` is handled by letting the CLI
 **write and run a script** against auto-generated Python stubs of those tools. The
 calls the script makes are captured and returned to your client as OpenAI
 `tool_calls`, so your orchestrator executes them exactly as it would for a native
-model. Requests without tools are answered normally. Code mode auto-enables
-`--dangerously-skip-permissions` because it must write and run a script each round —
-run it in a controlled environment.
+model. Requests without tools are answered normally. Code mode pre-approves
+only writing `round.py` in its work dir and running `python round.py`; other
+permission checks stay on. That script is still arbitrary Python on your machine, so
+run the bridge in a controlled environment. Python must be on your `PATH`.
 
 ## Multiple accounts (pool)
 
@@ -200,8 +208,9 @@ run it in a controlled environment.
 ./bridge -code-mode -pool "/path/to/account-a,/path/to/account-b"
 ```
 
-Each path is a separate `CLAUDE_CONFIG_DIR`. Requests are spread round-robin and
-fail over to the next account on error or quota exhaustion.
+Each path is a separate `CLAUDE_CONFIG_DIR`. Requests are spread round-robin.
+Requests without tools also fail over to the next account on error or quota
+exhaustion; a code-mode round returns the error to the client instead.
 
 ## Limitations
 

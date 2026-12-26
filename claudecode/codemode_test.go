@@ -216,3 +216,42 @@ print("bad", bad)
 		t.Errorf("want 2 recorded calls, got %d: %s", len(calls), data)
 	}
 }
+
+// Without these approvals the CLI cannot write or run the script in -p mode and
+// every code-mode round comes back as plain text with no tool_calls.
+func TestCodeModeArgsPreapproveScript(t *testing.T) {
+	c, err := New(DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(c.codeModeArgs("p", ""), " ")
+	for _, want := range codeModeAllowedTools {
+		if !strings.Contains(got, want) {
+			t.Errorf("code-mode args missing %q: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "--dangerously-skip-permissions") {
+		t.Errorf("code mode must not skip permissions by default: %s", got)
+	}
+	if plain := strings.Join(c.buildArgs("p", "", false), " "); strings.Contains(plain, codeScriptFile) {
+		t.Errorf("approvals leaked into normal requests: %s", plain)
+	}
+	if !strings.Contains(codeModeRules, "python "+codeScriptFile) {
+		t.Errorf("prompt does not name the approved command")
+	}
+}
+
+// ARTEX declares goals as an array of bare objects and names the fields only in
+// the description, so the prompt must carry that description.
+func TestToolSignaturesDescribeUntypedObjects(t *testing.T) {
+	got := toolSignatures([]openaiTool{{Type: "function", Function: openaiToolFunction{
+		Name:       "set_goals",
+		Parameters: json.RawMessage(`{"type":"object","properties":{"goals":{"type":"array","items":{"type":"object"},"description":"Each element: text (required)"},"task_id":{"type":"string","description":"optional id"}}}`),
+	}}})
+	if !strings.Contains(got, "goals: Each element: text (required)") {
+		t.Errorf("missing field note: %s", got)
+	}
+	if strings.Contains(got, "optional id") {
+		t.Errorf("typed argument should not get a note: %s", got)
+	}
+}
